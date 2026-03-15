@@ -7,47 +7,52 @@
 
 ## Table of Contents
 
-1. [Project Overview](#1-project-overview)  
-2. [Repository Structure](#2-repository-structure)  
-3. [Part 1 — Data Collection](#3-part-1--data-collection)  
-   - [Article Schema](#31-article-schema)  
-   - [RSS Scraper](#32-rss-scraper)  
-   - [Daily Scheduler](#33-daily-scheduler)  
-4. [Part 2 — Database Design](#4-part-2--database-design)  
-   - [Why Two Databases?](#41-why-two-databases)  
-   - [Raw Database](#42-raw-database-nlp_raw)  
-   - [Clean Database](#43-clean-database-nlp_clean)  
-   - [Indexes](#44-indexes)  
-5. [Part 3 — Data Cleaning](#5-part-3--data-cleaning)  
-   - [Quality Ranking](#51-quality-ranking)  
-   - [Cleaning Pipeline](#52-cleaning-pipeline)  
-6. [Getting Started](#6-getting-started)  
-   - [Prerequisites](#61-prerequisites)  
-   - [Local Setup](#62-local-setup)  
-   - [Docker Setup](#63-docker-setup)  
-7. [Configuration](#7-configuration)  
-8. [Running the Pipeline](#8-running-the-pipeline)  
-9. [Testing](#9-testing)  
-10. [Future Work](#10-future-work)  
-11. [Contributing](#11-contributing)  
+1. [Project Overview](#1-project-overview)
+2. [Repository Structure](#2-repository-structure)
+3. [Phase 1 — Data Collection & Cleaning](#3-phase-1--data-collection--cleaning)
+   - [Article Schema](#31-article-schema)
+   - [RSS Scraper](#32-rss-scraper)
+   - [Daily Scheduler](#33-daily-scheduler)
+4. [Database Design](#4-database-design)
+   - [Why Two Databases?](#41-why-two-databases)
+   - [Raw Database](#42-raw-database-nlp_raw)
+   - [Clean Database](#43-clean-database-nlp_clean)
+   - [Indexes](#44-indexes)
+5. [Data Cleaning Pipeline](#5-data-cleaning-pipeline)
+   - [Quality Ranking](#51-quality-ranking)
+   - [Cleaning Steps](#52-cleaning-steps)
+6. [Phase 2 — Preprocessing](#6-phase-2--preprocessing)
+7. [Phase 3 — Feature Extraction](#7-phase-3--feature-extraction)
+8. [Phase 4 — Modelling](#8-phase-4--modelling)
+9. [Phase 5 — Evaluation](#9-phase-5--evaluation)
+10. [Phase 6 — Deployment](#10-phase-6--deployment)
+11. [Frontend (web/)](#11-frontend-web)
+12. [Getting Started](#12-getting-started)
+13. [Configuration](#13-configuration)
+14. [Running the Pipeline](#14-running-the-pipeline)
+15. [Testing](#15-testing)
+16. [Contributing](#16-contributing)
 
 ---
 
 ## 1. Project Overview
 
-This repository implements the **data infrastructure** for a multi-part NLP project whose final goal is a classifier that can label any news article with both a **category** (*Politics*, *Sports*, *Technology*, …) and a **subcategory** (*Indian Politics*, *Cricket*, *Artificial Intelligence*, …).
+Multi-phase NLP project to classify news articles by **category** and **subcategory**.
+Each phase is a separate team assignment. This README defines the shared architecture so
+all phases can build on a common structure.
 
-This phase covers:
+> **⚠️ CHOICE markers** — wherever a technology decision has not been locked in, this
+> README marks it `⚠️ CHOICE` so the responsible team can pick before starting.
 
-| Phase | Component | Status |
-|-------|-----------|--------|
-| **1** | Data collection (scraping) | ✅ Complete |
-| **1** | Database design (MongoDB) | ✅ Complete |
-| **1** | Data cleaning pipeline | ✅ Complete |
-| 2 | Text preprocessing (tokenisation, stemming, …) | 🔜 Next group |
-| 3 | Feature extraction (TF-IDF, word embeddings, …) | 🔜 Future |
-| 4 | Classifier training & evaluation | 🔜 Future |
-| 5 | Inference API / deployment | 🔜 Future |
+| Phase | Folder(s) | Description | Status |
+|-------|-----------|-------------|--------|
+| **1** | `src/database/` `src/scraper/` `src/cleaning/` | Data collection, database design, cleaning | ✅ Complete |
+| 2 | `src/preprocessing/` | Text preprocessing | 🔜 Next team |
+| 3 | `src/features/` | Feature extraction | 🔜 Future |
+| 4 | `src/modelling/` | Model training | 🔜 Future |
+| 5 | `src/evaluation/` | Evaluation & metrics | 🔜 Future |
+| 6 | `src/deployment/` | Model serving API | 🔜 Future |
+| — | `web/` | Frontend application | 🔜 Future |
 
 ---
 
@@ -56,29 +61,48 @@ This phase covers:
 ```
 .
 ├── config/
-│   └── settings.py          # All configurable values (reads from .env)
+│   └── settings.py              # All env-driven config (MongoDB URIs, feed list, …)
+│
 ├── src/
-│   ├── database/
-│   │   ├── connection.py    # MongoDB client singleton (raw + clean DBs)
-│   │   ├── models.py        # Article schema, JSON validator, index defs
-│   │   └── repositories.py  # All DB read/write operations
-│   ├── scraper/
-│   │   ├── base_scraper.py  # Abstract base class for scrapers
+│   ├── database/                # ✅ Phase 1 — MongoDB connection, schema, repositories
+│   │   ├── connection.py
+│   │   ├── models.py
+│   │   └── repositories.py
+│   │
+│   ├── scraper/                 # ✅ Phase 1 — RSS scraping + daily scheduler
+│   │   ├── base_scraper.py
 │   │   ├── scrapers/
-│   │   │   └── rss_scraper.py   # Generic RSS/Atom scraper (newspaper3k)
-│   │   └── scheduler.py     # Daily job scheduler (runs at midnight UTC)
-│   ├── cleaning/
-│   │   ├── ranker.py        # Assigns quality rank 0 / 1 / 2 to each article
-│   │   ├── url_fetcher.py   # Re-fetches URLs to fill missing fields
-│   │   └── cleaner.py       # Orchestrates the full cleaning pipeline
-│   └── pipeline.py          # Single entry-point: scrape → clean → promote
+│   │   │   └── rss_scraper.py
+│   │   └── scheduler.py
+│   │
+│   ├── cleaning/                # ✅ Phase 1 — Quality ranking + cleaning pipeline
+│   │   ├── ranker.py
+│   │   ├── url_fetcher.py
+│   │   └── cleaner.py
+│   │
+│   ├── preprocessing/           # 🔜 Phase 2 — Tokenisation, normalisation, stopwords
+│   │
+│   ├── features/                # 🔜 Phase 3 — Feature / embedding extraction
+│   │
+│   ├── modelling/               # 🔜 Phase 4 — Classifier training & serialisation
+│   │
+│   ├── evaluation/              # 🔜 Phase 5 — Metrics, confusion matrix, reports
+│   │
+│   ├── deployment/              # 🔜 Phase 6 — Model serving API
+│   │
+│   └── pipeline.py              # Entry-point: scrape → clean (one full cycle)
+│
+├── web/                         # 🔜 Frontend application
+│
 ├── scripts/
-│   └── run_daily.py         # Long-running scheduler service
+│   └── run_daily.py             # Long-running scheduler service
+│
 ├── tests/
 │   ├── test_ranker.py
 │   └── test_scraper.py
-├── .env.example             # Copy to .env and fill in your values
-├── docker-compose.yml       # MongoDB + pipeline in one command
+│
+├── .env.example
+├── docker-compose.yml           # Runs the pipeline; MongoDB is a LOCAL INSTALL
 ├── Dockerfile
 ├── requirements.txt
 └── README.md
@@ -86,7 +110,7 @@ This phase covers:
 
 ---
 
-## 3. Part 1 — Data Collection
+## 3. Phase 1 — Data Collection & Cleaning
 
 ### 3.1 Article Schema
 
@@ -155,7 +179,7 @@ Duplicate URLs are silently skipped via a MongoDB `$setOnInsert` upsert, so re-r
 
 ---
 
-## 4. Part 2 — Database Design
+## 4. Database Design
 
 ### 4.1 Why Two Databases?
 
@@ -164,10 +188,10 @@ Duplicate URLs are silently skipped via a MongoDB `$setOnInsert` upsert, so re-r
 | **Raw** | `nlp_raw` | Stores every scraped article exactly as received. Never mutated after insert. Acts as a permanent safety net. |
 | **Clean** | `nlp_clean` | Stores only quality-verified articles ready for NLP preprocessing. The `rank` field is stripped before storage. |
 
-Both databases live on the **same MongoDB instance** but are logically isolated. This means:
+MongoDB runs as a **local install** on the host machine (not containerised).
+Both databases live on the same instance but are logically isolated:
 - The raw archive is always recoverable even if downstream processing corrupts data.
 - NLP models only ever read from `nlp_clean`, keeping concerns separated.
-- The two DBs can be moved to separate MongoDB instances/Atlas clusters in production without any code changes (just update `MONGO_URI` / add a second URI env var).
 
 ### 4.2 Raw Database (`nlp_raw`)
 
@@ -216,7 +240,7 @@ Future phases will add fields here (e.g. `category`, `subcategory`, `embedding`)
 
 ---
 
-## 5. Part 3 — Data Cleaning
+## 5. Data Cleaning Pipeline
 
 ### 5.1 Quality Ranking
 
@@ -233,7 +257,7 @@ Every raw article is assigned a **rank** by `src/cleaning/ranker.py`:
 
 **Volume-based strategy:** Once the raw database reaches a meaningful size, a manual review pass can be done to inspect rank-1 articles at scale and decide whether the URL re-fetcher covered enough of them.
 
-### 5.2 Cleaning Pipeline
+### 5.2 Cleaning Steps
 
 `src/cleaning/cleaner.py` runs the following steps in order:
 
@@ -263,56 +287,154 @@ The pipeline is **idempotent** — running it multiple times produces the same r
 
 ---
 
-## 6. Getting Started
+## 6. Phase 2 — Preprocessing
 
-### 6.1 Prerequisites
+**Folder:** `src/preprocessing/`  
+**Reads from:** `nlp_clean.articles`  
+**Writes to:** `nlp_clean.articles` (add preprocessed token fields)
+
+Suggested tasks:
+- Language detection / filtering
+- Lowercasing, punctuation removal
+- Tokenisation
+- Stopword removal
+- Stemming / lemmatisation
+
+> ⚠️ **CHOICE — NLP library:** `nltk` or `spacy` (both are in `requirements.txt`)
+
+> ⚠️ **CHOICE — Language scope:** English-only, or multilingual?
+> The scraper collects English feeds by default but `lang` supports any BCP-47 tag.
+
+---
+
+## 7. Phase 3 — Feature Extraction
+
+**Folder:** `src/features/`  
+**Reads from:** `nlp_clean.articles` (preprocessed tokens from Phase 2)  
+**Writes to:** `nlp_clean.articles` (adds a vector / embedding field)
+
+> ⚠️ **CHOICE — Representation method** (pick one or compare):
+> - **TF-IDF** — fast, interpretable, good baseline (`sklearn.TfidfVectorizer`)
+> - **Word2Vec / FastText** — dense word-level embeddings (gensim)
+> - **BERT / multilingual BERT** — contextual sentence embeddings (HuggingFace)
+
+---
+
+## 8. Phase 4 — Modelling
+
+**Folder:** `src/modelling/`  
+**Reads from:** `nlp_clean.articles` feature vectors (Phase 3)  
+**Outputs:** trained model file(s) + category/subcategory label predictions
+
+> ⚠️ **CHOICE — Classifier** (pick one or compare):
+> - Logistic Regression (scikit-learn) — fast baseline
+> - SVM (scikit-learn)
+> - Random Forest
+> - Fine-tuned BERT / DistilBERT (HuggingFace)
+
+> ⚠️ **CHOICE — Label taxonomy:** decide the full list of categories and subcategories
+> before training (e.g. Politics → Indian Politics / US Politics / International).
+
+---
+
+## 9. Phase 5 — Evaluation
+
+**Folder:** `src/evaluation/`  
+**Reads from:** model predictions vs ground-truth labels
+
+Suggested outputs:
+- Macro / micro F1, precision, recall
+- Per-class breakdown table
+- Confusion matrix
+- Error analysis samples
+
+> ⚠️ **CHOICE — Evaluation split strategy:** hold-out test set or k-fold cross-validation?
+
+---
+
+## 10. Phase 6 — Deployment
+
+**Folder:** `src/deployment/`  
+**Depends on:** trained model (Phase 4) + clean DB (Phase 1)
+
+Accepts a raw article text or URL and returns predicted `category` + `subcategory`.
+
+Placeholder endpoint shape:
+```
+POST /classify
+Body:     { "text": "..." }   OR   { "url": "..." }
+Response: { "category": "Politics", "subcategory": "Indian Politics", "confidence": 0.91 }
+```
+
+> ⚠️ **CHOICE — Web framework:** `FastAPI` (recommended, async, auto-docs) or `Flask`
+
+> ⚠️ **CHOICE — Model serving:** load model file from disk at startup,
+> or use a model registry (MLflow, etc.).
+
+---
+
+## 11. Frontend (`web/`)
+
+**Folder:** `web/`  
+A browser UI that lets a user paste an article URL or text and see
+the predicted category/subcategory from the Phase 6 API.
+
+> ⚠️ **CHOICE — Frontend stack:**
+> - React (Vite)
+> - Vue 3
+> - Svelte
+> - Plain HTML + JS (no build step, simplest)
+
+The folder contains only a `.gitkeep` placeholder — the chosen framework's scaffold goes here.
+
+---
+
+## 12. Getting Started
+
+### Prerequisites
 
 - Python 3.11+
-- MongoDB 6.0+ (local install or [MongoDB Atlas free tier](https://www.mongodb.com/atlas))
-- OR Docker + Docker Compose (see §6.3)
+- **MongoDB 6.0+ — local install** on your machine ([download](https://www.mongodb.com/try/download/community))
+- Docker Desktop (optional, for running the pipeline as a container)
 
-### 6.2 Local Setup
+### Local Setup
 
-```bash
-# 1. Clone the repository
+```powershell
+# 1. Clone
 git clone https://github.com/<your-org>/nlp-news-classifier.git
 cd nlp-news-classifier
 
-# 2. Create a virtual environment
+# 2. Virtual environment
 python -m venv .venv
-.venv\Scripts\activate          # Windows
-# source .venv/bin/activate     # macOS / Linux
+.venv\Scripts\activate
 
 # 3. Install dependencies
 pip install -r requirements.txt
 
-# 4. Configure environment
-copy .env.example .env          # Windows
-# cp .env.example .env          # macOS / Linux
-# Edit .env with your MongoDB URI and any other settings
+# 4. Environment config
+copy .env.example .env
+# Edit .env — default MONGO_URI=mongodb://localhost:27017 works for a local install
 
-# 5. Set PYTHONPATH so src/ and config/ are importable
-$env:PYTHONPATH = "src;."       # Windows PowerShell
-# export PYTHONPATH=src:.       # macOS / Linux
+# 5. Set PYTHONPATH
+$env:PYTHONPATH = "src;."
 
-# 6. Run one full pipeline cycle (scrape today + clean)
+# 6. Run one full pipeline cycle
 python src/pipeline.py
 ```
 
-### 6.3 Docker Setup
+### Docker Setup (pipeline only — MongoDB stays local)
 
-```bash
-# Start MongoDB + the pipeline scheduler in one command
+```powershell
 copy .env.example .env
-# Edit .env as needed, then:
 docker-compose up --build
 ```
 
-MongoDB data is persisted in a named Docker volume (`mongo_data`) so it survives container restarts.
+The Docker container connects to your local MongoDB at `host.docker.internal:27017`.
+MongoDB data lives on your machine, not in Docker.
 
 ---
 
-## 7. Configuration
+## 13. Configuration
 
 All settings live in `config/settings.py` and are read from environment variables.  
 Copy `.env.example` to `.env` and set:
@@ -330,7 +452,7 @@ RSS feeds are configured directly in `config/settings.py → RSS_FEEDS` (list of
 
 ---
 
-## 8. Running the Pipeline
+## 14. Running the Pipeline
 
 | Command | What it does |
 |---------|--------------|
@@ -341,62 +463,33 @@ RSS feeds are configured directly in `config/settings.py → RSS_FEEDS` (list of
 
 ---
 
-## 9. Testing
+## 15. Testing
 
 Tests live in `tests/` and use **pytest**.  
-No MongoDB connection is required — DB calls are mocked where needed.
+No MongoDB connection required — DB calls are mocked.
 
 ```bash
 pytest tests/ -v
 ```
 
-Current test coverage:
-- `test_ranker.py` — full coverage of rank 0 / 1 / 2 logic
-- `test_scraper.py` — scraper instantiation and parse_article output validation
+| Test file | Coverage |
+|-----------|----------|
+| `tests/test_ranker.py` | Rank 0/1/2 logic |
+| `tests/test_scraper.py` | Scraper instantiation + parse output |
+
+Each phase should add its own test files under `tests/`.
 
 ---
 
-## 10. Future Work
+## 16. Contributing
 
-The following sections are **intentionally left for subsequent project phases**:
-
-### Phase 2 — Text Preprocessing (`src/preprocessing/`)
-- Tokenisation, lowercasing, stopword removal
-- Stemming / lemmatisation (NLTK / spaCy)
-- Language detection and filtering
-- Store preprocessed tokens back into `nlp_clean.articles`
-
-### Phase 3 — Feature Extraction (`src/features/`)
-- TF-IDF vectors (scikit-learn)
-- Word2Vec / FastText embeddings
-- Contextual embeddings (BERT / multilingual models)
-
-### Phase 4 — Classification (`src/classifier/`)
-- Category labels: Politics, Sports, Technology, Business, Entertainment, Health, Science, …
-- Subcategory labels: e.g. Politics → Indian Politics / US Politics / International
-- Model candidates: Logistic Regression baseline → fine-tuned transformer
-- Evaluation: macro-F1, confusion matrix, per-class precision/recall
-
-### Phase 5 — API & Deployment (`src/api/`)
-- FastAPI inference endpoint: `POST /classify` → `{category, subcategory, confidence}`
-- Batch classify existing `nlp_clean` articles and store labels
-- Model versioning
-
-### DevOps / MLOps
-- MongoDB Atlas for production hosting
-- GitHub Actions CI for tests on every PR
-- Weights & Biases or MLflow experiment tracking
+1. One branch per phase: `feature/preprocessing`, `feature/modelling`, etc.
+2. One logical change per PR.
+3. Run `pytest tests/` before opening a PR — all tests must pass.
+4. Resolve all `⚠️ CHOICE` items for your phase before starting implementation.
+5. Document any new environment variables in `.env.example` and this README.
+6. Update the phase status table in §1 when your phase is complete.
 
 ---
 
-## 11. Contributing
-
-1. Branch off `main` with a descriptive name: `feature/preprocessing` or `fix/scraper-timeout`
-2. Keep one logical change per PR
-3. Run `pytest tests/` before opening a PR — all tests must pass
-4. Document new environment variables in `.env.example` and this README
-5. Update the **Future Work** section when you complete a phase
-
----
-
-*Project written for the Natural Language Processing course — Overleaf documentation maintained separately.*
+*Course: Natural Language Processing — Overleaf report maintained separately.*
